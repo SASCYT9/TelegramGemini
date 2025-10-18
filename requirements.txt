@@ -4,3 +4,5 @@ Pillow>=9.0.0
 gTTS>=2.3.0
 pypdf>=3.0.0
 python-docx>=0.8.11
+requests>=2.31.0
+matplotlib>=3.7.0
