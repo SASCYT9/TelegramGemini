@@ -1,11 +1,11 @@
 from telegram import Update
 from telegram.ext import ContextTypes
-from ..services import gemini_service, data_service
+from bot.services import gemini_service, data_service
 import logging
 import io
 from gtts import gTTS
 from datetime import datetime
-from .. import utils
+from bot import utils
 import asyncio
 
 logger = logging.getLogger(__name__)
@@ -398,3 +398,35 @@ async def list_kb_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     except Exception as e:
         logger.error(f"Помилка в /listkb: {e}")
         await update.message.reply_text("Щось пішло не так. Спробуйте пізніше.")
+
+async def currency_chart_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    try:
+        if utils.plt is None:
+            await update.message.reply_text(
+                "😔 Не можу побудувати графік без бібліотеки matplotlib.\n"
+                "Встанови її командою: `pip install matplotlib`"
+            )
+            return
+
+        args = context.args
+        currency = args[0].upper() if args else "USD"
+        try:
+            days = int(args[1]) if len(args) > 1 else 30
+        except (ValueError, IndexError):
+            days = 30
+        days = max(7, min(days, 365))
+
+        await context.bot.send_chat_action(chat_id=update.effective_chat.id, action='upload_photo')
+        await update.message.reply_text(f"⏳ Отримую дані та будую графік для {currency} за останні {days} днів...")
+
+        rates = await asyncio.to_thread(utils.fetch_currency_rates, currency, days)
+        chart_bytes, caption = await asyncio.to_thread(utils.build_currency_chart, rates, currency)
+
+        await context.bot.send_photo(
+            chat_id=update.effective_chat.id,
+            photo=chart_bytes,
+            caption=caption
+        )
+    except Exception as e:
+        logger.error(f"Помилка в /currency: {e}")
+        await update.message.reply_text(f"Не вдалося побудувати графік: {e}")

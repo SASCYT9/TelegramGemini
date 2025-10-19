@@ -2,14 +2,16 @@ import os
 from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv()
+# --- КОНФІГУРАЦІЯ ШЛЯХІВ ---
+ROOT_DIR = Path(__file__).resolve().parent.parent
+dotenv_path = ROOT_DIR / ".env"
+load_dotenv(dotenv_path=dotenv_path)
 
 # --- БЕЗПЕКА ---
-TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN")
+TELEGRAM_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 
 # --- КОНФІГУРАЦІЯ ШЛЯХІВ ---
-ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = ROOT_DIR / "data"
 HISTORY_DIR = DATA_DIR / "history"
 TASKS_FILE = DATA_DIR / "tasks.json"

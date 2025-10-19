@@ -1,5 +1,5 @@
 import json
-from . import config
+from bot import config
 import logging
 
 logger = logging.getLogger(__name__)

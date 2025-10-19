@@ -4,14 +4,15 @@ import base64
 import urllib.parse
 import asyncio
 import io
-from ..services import gemini_service
+from bot.services import gemini_service
 import logging
-from .. import utils
+from bot import utils
 from PIL import Image
 import pypdf
 import docx
 import google.generativeai as genai
 from gtts import gTTS
+from bot import router
 
 logger = logging.getLogger(__name__)
 
@@ -38,11 +39,11 @@ async def imagine_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         await context.bot.send_chat_action(chat_id=update.effective_chat.id, action='upload_photo')
         await update.message.reply_text(f"🎨 Генерую зображення: {description}\nЗачекайте 10-30 секунд...")
 
-        enhanced_prompt = f\"\"\"Generate high-quality image: {description}
+        enhanced_prompt = f"""Generate high-quality image: {description}
 
 Style: Professional, clean, modern
 Quality: High resolution, detailed
-Context: Political party, Ukrainian audience\"\"\"
+Context: Political party, Ukrainian audience"""
 
         response = await asyncio.to_thread(gemini_service.IMAGE_MODEL.generate_content, enhanced_prompt)
 
@@ -92,14 +93,14 @@ async def video_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
             "Я повідомлю коли буде готово!"
         )
 
-        enhanced_prompt = f\"\"\"Generate professional video: {description}
+        enhanced_prompt = f"""Generate professional video: {description}
 
 Requirements:
 - High quality, smooth motion
 - Include sound effects (Veo 3.1 feature)
 - Professional look suitable for political party
 - Ukrainian context
-- Duration: 10-15 seconds\"\"\"
+- Duration: 10-15 seconds"""
 
         response = await asyncio.to_thread(gemini_service.VIDEO_MODEL.generate_content, enhanced_prompt)
 
@@ -156,6 +157,7 @@ async def handle_media_and_text(update: Update, context: ContextTypes.DEFAULT_TY
 
         is_group = update.message.chat.type in ['group', 'supergroup']
 
+        # --- Логіка відповіді в групі ---
         if is_group:
             bot_username = (await context.bot.get_me()).username
             is_reply_to_bot = (
@@ -169,16 +171,23 @@ async def handle_media_and_text(update: Update, context: ContextTypes.DEFAULT_TY
                 update.message.voice or update.message.video or update.message.audio
             )
 
-            if not has_media:
-                message_text = update.message.text or update.message.caption or ""
+            # Якщо це звичайне текстове повідомлення, спочатку перевіряємо, чи потрібно реагувати
+            if not has_media and update.message.text:
                 should_respond = utils.should_bot_respond_to_group_message(
-                    message_text, is_reply_to_bot, bot_mentioned
+                    update.message.text, is_reply_to_bot, bot_mentioned
                 )
                 if not should_respond:
-                    return
+                    return # Ігноруємо повідомлення, якщо воно не стосується бота
 
         await context.bot.send_chat_action(chat_id=chat_id, action='typing')
 
+        # --- Маршрутизація наміру ---
+        if update.message.text:
+            handled_by_router = await router.route_message(update, context)
+            if handled_by_router:
+                return # Якщо маршрутизатор обробив команду, виходимо
+
+        # --- Обробка медіа та загальний чат (якщо маршрутизатор не спрацював) ---
         if not gemini_service.MODEL_OK:
             await context.bot.send_message(chat_id=chat_id, text='AI зараз не працює')
             return

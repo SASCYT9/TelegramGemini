@@ -1,5 +1,5 @@
 from telegram.ext import ContextTypes
-from .services import data_service
+from bot.services import data_service
 from datetime import datetime, timedelta
 import logging
 

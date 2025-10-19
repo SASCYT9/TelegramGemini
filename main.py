@@ -51,6 +51,8 @@ def main() -> None:
         "tasks": tasks.tasks_list_command,
         "mytasks": tasks.mytasks_command,
         "done": tasks.done_command,
+        "delete": tasks.delete_task_command,
+        "edit": tasks.edit_task_command,
         # Creative
         "plan": creative.plan_command,
         "visualize": creative.visualize_command,
@@ -71,6 +73,7 @@ def main() -> None:
         "voice": media.voice_native_command,
         "tts": general.tts_command, # tts залишаємо в general
         "cryptochart": general.crypto_chart_command,
+        "currency": general.currency_chart_command,
     }
 
     for command, handler in command_handlers.items():

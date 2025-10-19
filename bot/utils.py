@@ -1,7 +1,7 @@
 import io
 from datetime import datetime, timedelta
 import requests
-from .. import config
+from bot import config
 
 try:
     import matplotlib.pyplot as plt
@@ -93,5 +93,73 @@ def build_crypto_chart(prices: list, coin_id: str, hours: float) -> tuple[io.Byt
     caption = (
         f"Поточна ціна: {current_price:.2f} USD\n"
         f"Зміна за періодом: {change_pct:+.2f}%"
+    )
+    return buf, caption
+
+def fetch_currency_rates(currency: str, days: int) -> list:
+    """Отримує історію курсу валюти від НБУ."""
+    end_date = datetime.now()
+    start_date = end_date - timedelta(days=days)
+
+    url = f"https://bank.gov.ua/NBU_Exchange/exchange_site?start={start_date.strftime('%Y%m%d')}&end={end_date.strftime('%Y%m%d')}&valcode={currency.lower()}&sort=sdate&order=asc&json"
+
+    try:
+        response = requests.get(url, timeout=10)
+        response.raise_for_status()
+        data = response.json()
+        if not data:
+            raise ValueError(f"Для валюти {currency} не знайдено даних.")
+
+        rates = []
+        for item in data:
+            rates.append({
+                "date": datetime.strptime(item["exchangedate"], "%d.%m.%Y"),
+                "rate": item["rate"]
+            })
+        return rates
+    except (requests.RequestException, ValueError) as e:
+        raise RuntimeError(f"Помилка отримання курсу валют: {e}") from e
+
+def build_currency_chart(rates: list, currency: str) -> tuple[io.BytesIO, str]:
+    """Будує графік курсу валюти."""
+    if plt is None:
+        raise RuntimeError("matplotlib не встановлено")
+
+    if len(rates) < 2:
+        raise ValueError("Недостатньо даних для побудови графіка.")
+
+    dates = [item["date"] for item in rates]
+    values = [item["rate"] for item in rates]
+
+    current_rate = values[-1]
+    initial_rate = values[0]
+    change = current_rate - initial_rate
+    change_pct = (change / initial_rate) * 100
+
+    try:
+        plt.style.use("seaborn-v0_8")
+    except OSError:
+        pass
+
+    fig, ax = plt.subplots(figsize=(8, 4))
+    ax.plot(dates, values, marker='o', linestyle='-', color='b')
+
+    ax.set_title(f"Курс {currency.upper()}/UAH за останні {len(dates)} днів")
+    ax.set_ylabel("UAH")
+    ax.grid(True, linestyle="--", alpha=0.6)
+
+    if DateFormatter is not None:
+        ax.xaxis.set_major_formatter(DateFormatter("%d.%m"))
+    fig.autofmt_xdate()
+
+    buf = io.BytesIO()
+    fig.tight_layout()
+    fig.savefig(buf, format="png", dpi=150)
+    plt.close(fig)
+    buf.seek(0)
+
+    caption = (
+        f"Поточний курс: {current_rate:.2f} UAH\n"
+        f"Зміна за період: {change:+.2f} UAH ({change_pct:+.2f}%)"
     )
     return buf, caption

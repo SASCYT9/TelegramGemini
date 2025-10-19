@@ -1,6 +1,6 @@
 import google.generativeai as genai
-from .. import config
-from . import data_service
+from bot import config
+from bot.services import data_service
 import logging
 
 logger = logging.getLogger(__name__)

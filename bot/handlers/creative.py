@@ -4,9 +4,9 @@ import base64
 import urllib.parse
 import asyncio
 import io
-from ..services import gemini_service
+from bot.services import gemini_service
 import logging
-from .. import utils
+from bot import utils
 from PIL import Image
 import pypdf
 import docx
