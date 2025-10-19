@@ -115,26 +115,38 @@ def get_chat_session(chat_id):
                 {'role': 'model', 'parts': [config.SYSTEM_PROMPT]}
             ]
 
+        # Use a model that supports function calling
+        tool_model = genai.GenerativeModel('gemini-pro', tools=config.AVAILABLE_TOOLS)
+
         try:
             # Try to use chat functionality if available
-            if hasattr(model, 'start_chat'):
+            if hasattr(tool_model, 'start_chat'):
                 try:
-                    chat = model.start_chat(history=history)
+                    chat = tool_model.start_chat(history=history)
                     group_chats[chat_id] = chat
-                    logger.info(f"Started chat session for {chat_id}")
+                    logger.info(f"Started chat session for {chat_id} with function calling support.")
                     return group_chats[chat_id]
                 except Exception as e:
-                    logger.error(f"Chat initialization failed: {e}")
+                    logger.error(f"Chat initialization with function calling failed: {e}")
 
             # Fallback: store model instance directly
             logger.info(f"Using direct model interface for {chat_id}")
-            group_chats[chat_id] = model
+            group_chats[chat_id] = tool_model
 
         except Exception as e:
             logger.error(f"Error in chat session setup: {e}")
-            group_chats[chat_id] = model
+            group_chats[chat_id] = tool_model
 
     return group_chats[chat_id]
+
+async def generate_with_function_calling(chat_id, content):
+    chat_session = get_chat_session(chat_id)
+    try:
+        response = await chat_session.send_message_async(content)
+        return response.candidates[0].content.parts
+    except Exception as e:
+        logger.error(f"Помилка генерації з функціональним викликом: {e}")
+        raise
 
 async def generate_model_text(chat_id, content):
     chat_session = get_chat_session(chat_id)
@@ -164,3 +176,16 @@ def save_chat_history(chat_id):
         history_file = config.HISTORY_DIR / f"chat_{chat_id}.json"
         history_data = [{'role': msg.role, 'parts': [part.text for part in msg.parts]} for msg in group_chats[chat_id].history]
         data_service.save_json_data(history_file, history_data)
+
+async def get_embedding(text: str) -> list[float]:
+    """Generates a vector embedding for a given text."""
+    try:
+        result = await genai.embed_content_async(
+            model="models/embedding-001",
+            content=text,
+            task_type="RETRIEVAL_DOCUMENT"
+        )
+        return result['embedding']
+    except Exception as e:
+        logger.error(f"Помилка генерації ембедінгу: {e}")
+        raise

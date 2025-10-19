@@ -1,7 +1,8 @@
 import logging
 from telegram.ext import Application, CommandHandler, MessageHandler, filters
 from bot import config, jobs
-from bot.handlers import general, tasks, creative, strategy, media
+from bot.handlers import knowledge_base, tasks, creative, strategy, media, analytical, content, organizational
+from bot.router import route_message
 from bot.services import gemini_service
 from datetime import datetime
 
@@ -29,59 +30,19 @@ def main() -> None:
 
     application = Application.builder().token(config.TELEGRAM_TOKEN).read_timeout(100).get_updates_read_timeout(100).build()
 
-    # --- Реєстрація обробників команд ---
-    command_handlers = {
-        # General
-        "start": general.start_command,
-        "help": general.help_command,
-        "new_mission": general.new_mission_command,
-        "random": general.random_command,
-        "flip": general.flip_command,
-        "dice": general.dice_command,
-        "choose": general.choose_command,
-        "timer": general.timer_command,
-        "remind": general.remind_command,
-        "poll": general.poll_command,
-        "save": general.save_kb_command,
-        "get": general.get_kb_command,
-        "forget": general.forget_kb_command,
-        "listkb": general.list_kb_command,
-        # Tasks
-        "task": tasks.task_command,
-        "tasks": tasks.tasks_list_command,
-        "mytasks": tasks.mytasks_command,
-        "done": tasks.done_command,
-        "delete": tasks.delete_task_command,
-        "edit": tasks.edit_task_command,
-        # Creative
-        "plan": creative.plan_command,
-        "visualize": creative.visualize_command,
-        "brainstorm": creative.brainstorm_command,
-        "riskmap": creative.riskmap_command,
-        "swot": creative.swot_command,
-        "pitch": creative.pitch_command,
-        # Strategy
-        "analyze": strategy.analyze_command,
-        "research": strategy.research_command,
-        "strategy": strategy.strategy_command,
-        "speech": strategy.speech_command,
-        "press": strategy.press_command,
-        "response": strategy.response_command,
-        # Media
-        "imagine": media.imagine_command,
-        "video": media.video_command,
-        "voice": media.voice_native_command,
-        "tts": general.tts_command, # tts залишаємо в general
-        "cryptochart": general.crypto_chart_command,
-        "currency": general.currency_chart_command,
-    }
+    # --- Реєстрація базових обробників команд ---
+    application.add_handler(CommandHandler("start", knowledge_base.start_command))
+    application.add_handler(CommandHandler("help", knowledge_base.help_command))
+    application.add_handler(CommandHandler("new_mission", knowledge_base.new_mission_command))
 
-    for command, handler in command_handlers.items():
-        application.add_handler(CommandHandler(command, handler))
+    # --- Реєстрація головного обробника ---
+    # Цей обробник використовує router для визначення, яку функцію викликати
+    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, route_message))
 
-    # --- Реєстрація обробника медіа та тексту ---
-    media_filters = filters.TEXT | filters.PHOTO | filters.VOICE | filters.AUDIO | filters.VIDEO | filters.Document.ALL
-    application.add_handler(MessageHandler(media_filters & ~filters.COMMAND, media.handle_media_and_text))
+    # --- Реєстрація обробника медіа ---
+    # Окремий обробник для файлів, фото, тощо.
+    media_filters = filters.PHOTO | filters.VOICE | filters.AUDIO | filters.VIDEO | filters.Document.ALL
+    application.add_handler(MessageHandler(media_filters, media.handle_media_and_text))
 
     # --- Планувальник завдань ---
     job_queue = application.job_queue

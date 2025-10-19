@@ -23,67 +23,34 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     try:
         help_text = """
-Партієць на зв'язку 👊 Ось що можу:
+**Привіт! Я — «Партієць», ваш AI-помічник.**
 
-**Основне:**
-• `/plan [ідея]` — накидаю план
-• `/task [завдання] by [дата]` — запишу завдання
-• `/tasks` — покажу всі завдання
-• `/done [id]` — відзначу як зроблено
+Я розумію звичайну мову і мені не потрібні спеціальні команди. Просто напишіть, що вам потрібно, і я спробую допомогти.
 
-**Креатив:**
-• `/brainstorm [тема]` — накидаю ідей
-• `/swot [що аналізувати]` — зроблю аналіз
-• `/pitch [продукт]` — напишу презентацію
-• `/imagine [опис]` — згенерую зображення (AI)
-• `/video [опис]` — створю відео (AI)
+**Ось кілька прикладів, що я можу:**
 
-**Інфа:**
-• `/save [ключ] [текст]` — запам'ятаю
-• `/get [ключ]` — нагадаю
-• `/search [запит]` — пошукаю в нетрі
-• `/crypto [монета] [годин]` — покажу графік
+🧠 **Аналітика та Стратегія:**
+- "проаналізуй настрої щодо нашого нового законопроекту"
+- "порівняй нашу програму з програмою конкурентів"
+- "зроби прогноз результатів виборів у нашому регіоні"
+- "створи профіль виборців віком 30-40 років"
 
-**Інше:**
-• `/tts [текст]` — озвучу
-• `/poll "питання" "1" "2"` — зроблю опитування
-• `/random [мін] [макс]` — випадкове число
-• `/flip` — підкину монетку
-• `/dice` — кину кубик
-• `/choose` — вибрати з варіантів
-• `/timer [хвилин]` — поставити таймер
-• `/remind [хвилин] [текст]` — нагадати
+📝 **Контент та Комунікації:**
+- "напиши пост для фейсбуку про нашу зустріч з виборцями"
+- "придумай слоган для нашої кампанії по захисту довкілля"
+- "підготуй відповіді на часті питання про нашу позицію щодо податків"
 
-**Стратегічні (для партії):**
-• `/analyze [тема]` — глибокий аналіз ситуації
-• `/research [питання]` — дослідження з пошуком в інтернеті
-• `/strategy [ціль]` — розробка стратегії
-• `/speech [тема]` — написати промову/виступ
-• `/press [подія]` — прес-реліз
-• `/response [критика]` — відповідь на критику
+🗂️ **Організація та Завдання:**
+- "створи порядок денний для завтрашньої зустрічі"
+- "запиши завдання: підготувати звіт до п'ятниці для @username"
+- "покажи всі мої завдання"
+- "видали завдання номер 5"
 
-**Аналітика:**
-• `/sentiment [текст]` — аналіз тональності
-• `/compare [А] vs [Б]` — порівняти варіанти
-• `/forecast [тема]` — прогноз ситуації
-• `/voters [сегмент]` — профіль виборців
+📚 **База знань:**
+- "збережи це: наш основний контакт для преси - example@email.com"
+- "знайди інформацію про фінансування нашої минулої кампанії"
 
-**Комунікація:**
-• `/post [тема]` — пост для соцмереж
-• `/slogan [про що]` — згенерувати слоган
-• `/faq [тема]` — створити FAQ
-
-**🎨 Генерація медіа (NEW!):**
-• `/imagine [опис]` — згенерувати зображення (AI)
-• `/video [опис]` — створити відео зі звуком (AI)
-• `/voice [текст]` — природний голос (Native Speech)
-
-**Організація:**
-• `/meeting [тема]` — порядок денний
-• `/minutes` — протокол зустрічі
-• `/report` — звіт
-
-Або просто пиши що треба — розберемось 🤙
+Просто спілкуйтеся зі мною, як з колегою. Чим точніше ви опишете завдання, тим краще я зможу його виконати.
         """
         await update.message.reply_text(help_text, parse_mode='Markdown')
     except Exception as e:
@@ -330,38 +297,76 @@ async def poll_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         await update.message.reply_text("Щось пішло не так. Спробуйте пізніше.")
 
 async def save_kb_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Saves information to the knowledge base with a vector embedding."""
     try:
         chat_id = str(update.message.chat_id)
         args = context.args
-        if len(args) < 2:
-            await update.message.reply_text("Формат: `/save [ключ] [інформація для збереження]`")
+        if len(args) < 1:
+            await update.message.reply_text("Формат: `/save [інформація для збереження]`")
             return
-        key = args[0].lower()
-        value = " ".join(args[1:])
+
+        value = " ".join(args)
+
+        # Generate embedding
+        embedding = await gemini_service.get_embedding(value)
+
         kb = data_service.load_kb()
-        if chat_id not in kb: kb[chat_id] = {}
-        kb[chat_id][key] = {"value": value, "author": update.message.from_user.username, "date": datetime.now().isoformat()}
+        if chat_id not in kb:
+            kb[chat_id] = []
+
+        kb[chat_id].append({
+            "value": value,
+            "author": update.message.from_user.username,
+            "date": datetime.now().isoformat(),
+            "embedding": embedding
+        })
+
         data_service.save_kb(kb)
-        await update.message.reply_text(f"✅ Інформацію за ключем `{key}` збережено до бази знань.")
+        await update.message.reply_text(f"✅ Інформацію збережено до бази знань.")
     except Exception as e:
         logger.error(f"Помилка в /save: {e}")
         await update.message.reply_text("Щось пішло не так. Спробуйте пізніше.")
 
-async def get_kb_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def find_kb_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Finds relevant information in the knowledge base using semantic search."""
     try:
         chat_id = str(update.message.chat_id)
-        if not context.args:
-            await update.message.reply_text("Вкажіть ключ для пошуку. Приклад: `/get пароль-wifi`")
+        query = " ".join(context.args)
+        if not query:
+            await update.message.reply_text("Що шукати в базі знань?\n`/find [запит]`")
             return
-        key = context.args[0].lower()
-        kb = data_service.load_kb().get(chat_id, {})
-        if key in kb:
-            item = kb[key]
-            await update.message.reply_text(f"**Знайдено за ключем `{key}`:**\n\n{item['value']}\n\n_(Збережено @{item['author']})_")
-        else:
-            await update.message.reply_text(f"Інформацію за ключем `{key}` не знайдено.")
+
+        # Generate embedding for the query
+        query_embedding = await gemini_service.get_embedding(query)
+
+        kb = data_service.load_kb().get(chat_id, [])
+        if not kb:
+            await update.message.reply_text("База знань порожня.")
+            return
+
+        # Find the most relevant items
+        import numpy as np
+
+        for item in kb:
+            item['similarity'] = np.dot(query_embedding, item['embedding'])
+
+        kb.sort(key=lambda x: x['similarity'], reverse=True)
+
+        # Display the top 3 results
+        results = kb[:3]
+
+        if not results:
+            await update.message.reply_text("Нічого релевантного не знайдено.")
+            return
+
+        message = "**Знайдено в базі знань:**\n\n"
+        for i, item in enumerate(results):
+            message += f"{i+1}. {item['value']} (збережено @{item['author']})\n\n"
+
+        await update.message.reply_text(message)
+
     except Exception as e:
-        logger.error(f"Помилка в /get: {e}")
+        logger.error(f"Помилка в /find: {e}")
         await update.message.reply_text("Щось пішло не так. Спробуйте пізніше.")
 
 async def forget_kb_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
